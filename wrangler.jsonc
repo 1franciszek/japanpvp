@@ -1,11 +1,15 @@
 
+
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "japanpvp",
-  "main": "src/index.js",
   "compatibility_date": "2026-12-04",
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS"
-  }
+  "pages_build_output_dir": "./public",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "japanpvp-db",
+      "database_id": "TUTAJ_WKLEJ_ID_BAZY_D1"
+    }
+  ]
 }
