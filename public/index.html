@@ -13,7 +13,9 @@ header{height:76px;background:#120e1b;border-bottom:1px solid #39264e;display:fl
 nav{display:flex;gap:12px}
 button{cursor:pointer;border:0;border-radius:8px;padding:12px 17px;background:#a45be8;color:white;font-weight:bold}
 button:hover{background:#bd80ff}
+button:disabled{opacity:.5;cursor:not-allowed}
 .secondary{background:#21182d;border:1px solid #49315f}
+.danger{background:#8c303d}
 main{max-width:1100px;margin:40px auto;padding:0 18px}
 h1{font-size:38px;margin-bottom:8px}
 .purple{color:#c58aff}
@@ -33,12 +35,25 @@ h1{font-size:38px;margin-bottom:8px}
 .tier small{display:block;color:#a997ba;font-size:11px;margin-bottom:5px}
 .tier strong{color:#dfbaff}
 .modal{display:none;position:fixed;inset:0;background:#000c;z-index:10;align-items:center;justify-content:center;padding:15px}
-.modalbox{background:#17121f;border:1px solid #7549a1;padding:25px;border-radius:15px;width:100%;max-width:540px;max-height:90vh;overflow:auto}
-.close{float:right;background:#40334f}
-input{width:100%;padding:12px;margin:8px 0 16px;background:#0d0a13;color:white;border:1px solid #49345e;border-radius:7px}
-label{color:#c8b6dc;font-size:13px}
+.modalbox{background:#17121f;border:1px solid #7549a1;padding:25px;border-radius:15px;width:100%;max-width:650px;max-height:90vh;overflow:auto}
+.close{float:right;background:#40334f;padding:8px 12px}
+input,select,textarea{width:100%;padding:12px;margin:8px 0 16px;background:#0d0a13;color:white;border:1px solid #49345e;border-radius:7px}
+label{color:#c8b6dc;font-size:13px;display:block}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modegrid{display:grid;grid-template-columns:1fr 1fr;gap:5px 15px}
+.modegrid select{margin-bottom:10px}
+.adminplayer,.historyitem{background:#21182d;border:1px solid #49315f;border-radius:9px;padding:13px;margin:10px 0}
+.adminplayer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.actions{display:flex;gap:7px;flex-wrap:wrap}
+.actions button{padding:9px 12px}
+.historyitem p{margin:7px 0}
 footer{text-align:center;padding:40px;color:#71647e}
-@media(max-width:600px){header{padding:0 15px}.logo{font-size:21px}nav{gap:5px}nav button{padding:9px;font-size:12px}h1{font-size:30px}}
+@media(max-width:600px){
+ header{padding:0 15px}.logo{font-size:21px}nav{gap:5px}
+ nav button{padding:9px;font-size:12px}h1{font-size:30px}
+ .formgrid,.modegrid{grid-template-columns:1fr}
+ .modalbox{padding:18px}
+}
 </style>
 </head>
 <body>
@@ -79,28 +94,58 @@ footer{text-align:center;padding:40px;color:#71647e}
   <div id="profileMain" class="tiers"></div>
   <h3>SUB-KITS</h3>
   <div id="profileSub" class="tiers"></div>
+  <h3>HISTORIA TESTÓW</h3>
+  <div id="profileHistory" class="muted">Ładowanie historii...</div>
  </div>
 </div>
 
 <div class="modal" id="admin">
  <div class="modalbox">
   <button class="close" onclick="closeModal('admin')">X</button>
-  <h2>JapanPvP Admin</h2>
-  <p class="muted">Panel administratora</p>
-  <p>Bezpieczne logowanie administratora zostanie podłączone po skonfigurowaniu API i bazy danych D1. Nie wpisuj tutaj jeszcze hasła.</p>
+  <div id="adminContent"></div>
  </div>
 </div>
 
 <script>
 const mainModes=["Sword","Axe","UHC","Mace","Neth OP","D Pot","SMP","Vanilla","Spear-Mace"];
 const subModes=["Cart","Legacy DSMP","DSMP","Money SMP","Creeper","Bow","Trident","D Vanilla","OG Vanilla","Speed"];
+const tierOptions=["HT1","LT1","HT2","LT2","HT3","LT3","HT4","LT4","HT5","LT5"];
 
 let current="main";
+let players=[];
+let isLoggedIn=false;
+let editingId=null;
+let activeProfileId=null;
 
-const players=[
- {name:"PlayerOne",skin:"Steve",main:{"Sword":"HT1","Axe":"LT2","UHC":"HT2"},sub:{"Bow":"HT1","Cart":"LT2"}},
- {name:"PlayerTwo",skin:"Alex",main:{"Sword":"LT1","Mace":"HT2"},sub:{"Trident":"HT1","Speed":"LT2"}}
-];
+async function api(url,options={}){
+ const response=await fetch(url,{
+  credentials:"same-origin",
+  ...options,
+  headers:{
+   ...(options.body?{"Content-Type":"application/json"}:{}),
+   ...(options.headers||{})
+  }
+ });
+ let data={};
+ try{data=await response.json()}catch{}
+ if(!response.ok){
+  throw new Error(data.error||"Wystąpił błąd");
+ }
+ return data;
+}
+
+async function loadPlayers(){
+ const box=document.getElementById("players");
+ box.innerHTML='<p class="muted">Ładowanie rankingu...</p>';
+ try{
+  const data=await api("/api/players");
+  players=data.players||[];
+  render();
+ }catch(error){
+  box.textContent="Nie udało się pobrać rankingu. Spróbuj odświeżyć stronę.";
+  document.getElementById("playerCount").textContent="Błąd";
+ }
+}
 
 function showList(type){
  current=type;
@@ -114,77 +159,394 @@ function render(){
  const box=document.getElementById("players");
  box.innerHTML="";
  document.getElementById("playerCount").textContent=players.length+" players";
- players.forEach((p,i)=>{
+
+ const rankKey=current==="main"?"mainRank":"subRank";
+ const dataKey=current==="main"?"main":"sub";
+ const modes=current==="main"?mainModes:subModes;
+
+ const sorted=[...players].sort((a,b)=>{
+  const ar=a[rankKey]??Number.MAX_SAFE_INTEGER;
+  const br=b[rankKey]??Number.MAX_SAFE_INTEGER;
+  return ar-br || a.id-b.id;
+ });
+
+ if(!sorted.length){
+  box.innerHTML='<p class="muted">Brak graczy w rankingu. Wkrótce mogą pojawić się tutaj pierwsi zawodnicy!</p>';
+  return;
+ }
+
+ sorted.forEach((p,index)=>{
   const div=document.createElement("div");
   div.className="player";
   const head=document.createElement("div");
   head.className="playerhead";
+
   const rank=document.createElement("span");
   rank.className="rank";
-  rank.textContent="#"+(i+1);
+  rank.textContent="#"+(p[rankKey]??(index+1));
+
   const skin=document.createElement("img");
   skin.className="skin";
-  skin.src="https://mc-heads.net/avatar/"+encodeURIComponent(p.skin)+"/64";
+  skin.src="https://mc-heads.net/avatar/"+encodeURIComponent(p.skin||p.name)+"/64";
   skin.alt="Skin "+p.name;
+
   const name=document.createElement("span");
   name.className="name";
   name.textContent=p.name;
+
   head.append(rank,skin,name);
   div.appendChild(head);
+
   const tiers=document.createElement("div");
   tiers.className="tiers";
-  const data=current==="main"?p.main:p.sub;
-  const modes=current==="main"?mainModes:subModes;
-  modes.forEach(m=>{
-   if(data[m]){
+  modes.forEach(mode=>{
+   if(p[dataKey]?.[mode]){
     const t=document.createElement("div");
     t.className="tier";
     const small=document.createElement("small");
-    small.textContent=m;
+    small.textContent=mode;
     const strong=document.createElement("strong");
-    strong.textContent=data[m];
+    strong.textContent=p[dataKey][mode];
     t.append(small,strong);
     tiers.appendChild(t);
    }
   });
   div.appendChild(tiers);
-  div.onclick=()=>openProfile(i);
+  div.onclick=()=>openProfile(p.id);
   box.appendChild(div);
  });
-}
-
-function openProfile(i){
- const p=players[i];
- document.getElementById("profileName").textContent=p.name;
- document.getElementById("profileRank").textContent="MAIN #"+(i+1)+" • SUB #"+(i+1);
- document.getElementById("profileSkin").src="https://mc-heads.net/avatar/"+encodeURIComponent(p.skin)+"/64";
- fillTiers("profileMain",p.main,mainModes);
- fillTiers("profileSub",p.sub,subModes);
- document.getElementById("profile").style.display="flex";
 }
 
 function fillTiers(id,data,modes){
  const box=document.getElementById(id);
  box.innerHTML="";
- modes.forEach(m=>{
-  if(data[m]){
+ modes.forEach(mode=>{
+  if(data?.[mode]){
    const t=document.createElement("div");
    t.className="tier";
-   t.textContent=m+" — "+data[m];
+   t.textContent=mode+" — "+data[mode];
    box.appendChild(t);
   }
  });
 }
 
-function openAdmin(){
- document.getElementById("admin").style.display="flex";
+async function openProfile(id){
+ const p=players.find(player=>player.id===id);
+ if(!p)return;
+ activeProfileId=id;
+
+ document.getElementById("profileName").textContent=p.name;
+ document.getElementById("profileRank").textContent=
+  "MAIN #"+(p.mainRank??"—")+" • SUB #"+(p.subRank??"—");
+ document.getElementById("profileSkin").src=
+  "https://mc-heads.net/avatar/"+encodeURIComponent(p.skin||p.name)+"/64";
+
+ fillTiers("profileMain",p.main,mainModes);
+ fillTiers("profileSub",p.sub,subModes);
+ document.getElementById("profileHistory").textContent="Ładowanie historii...";
+ document.getElementById("profile").style.display="flex";
+
+ try{
+  const data=await api("/api/history?player_id="+encodeURIComponent(id));
+  const box=document.getElementById("profileHistory");
+  box.innerHTML="";
+
+  if(!data.history?.length){
+   box.textContent="Brak historii testów.";
+   return;
+  }
+
+  data.history.forEach(entry=>{
+   const item=document.createElement("div");
+   item.className="historyitem";
+
+   const title=document.createElement("strong");
+   title.textContent=entry.mode+" ("+(entry.list_type==="main"?"Main":"Sub-Kits")+")";
+
+   const change=document.createElement("p");
+   change.textContent=(entry.old_tier||"—")+" → "+entry.new_tier;
+
+   const date=document.createElement("small");
+   date.className="muted";
+   date.textContent=entry.tested_at||"";
+
+   const note=document.createElement("p");
+   note.textContent=entry.note||"";
+
+   item.append(title,change,date,note);
+
+   if(isLoggedIn){
+    const edit=document.createElement("button");
+    edit.className="secondary";
+    edit.textContent="Edytuj notatkę";
+    edit.onclick=()=>editHistory(entry);
+
+    const del=document.createElement("button");
+    del.className="danger";
+    del.textContent="Usuń";
+    del.onclick=()=>deleteHistory(entry.id);
+
+    item.append(edit,del);
+   }
+
+   box.appendChild(item);
+  });
+ }catch(error){
+  document.getElementById("profileHistory").textContent=
+   "Nie udało się pobrać historii.";
+ }
 }
 
 function closeModal(id){
  document.getElementById(id).style.display="none";
 }
 
-render();
+async function openAdmin(){
+ document.getElementById("admin").style.display="flex";
+ try{
+  await api("/api/auth");
+  isLoggedIn=true;
+  showAdminDashboard();
+ }catch{
+  isLoggedIn=false;
+  showLogin();
+ }
+}
+
+function showLogin(){
+ document.getElementById("adminContent").innerHTML=`
+  <h2>JapanPvP Admin</h2>
+  <p class="muted">Zaloguj się, aby zarządzać rankingiem.</p>
+  <form id="loginForm">
+   <label>Hasło administratora</label>
+   <input id="adminPassword" type="password" required autocomplete="current-password">
+   <button type="submit">Zaloguj się</button>
+   <p id="loginError" class="muted"></p>
+  </form>`;
+
+ document.getElementById("loginForm").onsubmit=async event=>{
+  event.preventDefault();
+  const password=document.getElementById("adminPassword").value;
+  const error=document.getElementById("loginError");
+
+  try{
+   await api("/api/login",{
+    method:"POST",
+    body:JSON.stringify({password})
+   });
+   isLoggedIn=true;
+   showAdminDashboard();
+  }catch(err){
+   error.textContent=err.message==="Unauthorized"
+    ?"Nieprawidłowe hasło."
+    :"Nie udało się zalogować.";
+  }
+ };
+}
+
+function showAdminDashboard(){
+ const content=document.getElementById("adminContent");
+ content.innerHTML=`
+  <h2>JapanPvP Admin</h2>
+  <p class="muted">Zarządzanie zawodnikami i rankingami</p>
+  <div class="actions">
+   <button id="addPlayer">+ Dodaj gracza</button>
+   <button class="secondary" id="refreshPlayers">Odśwież</button>
+   <button class="danger" id="logout">Wyloguj</button>
+  </div>
+  <div id="adminPlayers"></div>`;
+
+ document.getElementById("addPlayer").onclick=()=>showPlayerForm();
+ document.getElementById("refreshPlayers").onclick=async()=>{
+  await loadPlayers();
+  showAdminDashboard();
+ };
+ document.getElementById("logout").onclick=logout;
+
+ const list=document.getElementById("adminPlayers");
+
+ if(!players.length){
+  list.textContent="Brak graczy. Dodaj pierwszego zawodnika!";
+  return;
+ }
+
+ players.forEach(p=>{
+  const item=document.createElement("div");
+  item.className="adminplayer";
+
+  const name=document.createElement("strong");
+  name.textContent=p.name+"  |  Main #"+(p.mainRank??"—")+"  |  Sub #"+(p.subRank??"—");
+
+  const actions=document.createElement("div");
+  actions.className="actions";
+
+  const edit=document.createElement("button");
+  edit.className="secondary";
+  edit.textContent="Edytuj";
+  edit.onclick=()=>showPlayerForm(p.id);
+
+  const del=document.createElement("button");
+  del.className="danger";
+  del.textContent="Usuń";
+  del.onclick=()=>deletePlayer(p.id);
+
+  actions.append(edit,del);
+  item.append(name,actions);
+  list.appendChild(item);
+ });
+}
+
+function makeTierFields(listType,modes,data){
+ return modes.map((mode,index)=>{
+  const value=data?.[mode]||"";
+  return `
+   <div>
+    <label>${mode}</label>
+    <select data-list="${listType}" data-mode="${mode}">
+     <option value="">Brak tieru</option>
+     ${tierOptions.map(t=>`<option value="${t}" ${value===t?"selected":""}>${t}</option>`).join("")}
+    </select>
+   </div>`;
+ }).join("");
+}
+
+function showPlayerForm(id=null){
+ const p=id?players.find(player=>player.id===id):null;
+ editingId=id;
+
+ document.getElementById("adminContent").innerHTML=`
+  <h2>${p?"Edytuj gracza":"Dodaj gracza"}</h2>
+  <form id="playerForm">
+   <div class="formgrid">
+    <div>
+     <label>Nick Minecraft</label>
+     <input id="minecraftName" maxlength="16" required value="${p?.name||""}">
+    </div>
+    <div>
+     <label>Skin (opcjonalnie, domyślnie nick)</label>
+     <input id="skinName" maxlength="64" value="${p?.skin||""}">
+    </div>
+    <div>
+     <label>Pozycja Main</label>
+     <input id="mainRank" type="number" min="1" max="100000" placeholder="np. 1" value="${p?.mainRank??""}">
+    </div>
+    <div>
+     <label>Pozycja Sub-Kits</label>
+     <input id="subRank" type="number" min="1" max="100000" placeholder="np. 5" value="${p?.subRank??""}">
+    </div>
+   </div>
+
+   <h3>MAIN MODES</h3>
+   <div class="modegrid">${makeTierFields("main",mainModes,p?.main)}</div>
+
+   <h3>SUB-KITS</h3>
+   <div class="modegrid">${makeTierFields("sub",subModes,p?.sub)}</div>
+
+   <div class="actions">
+    <button type="submit">${p?"Zapisz zmiany":"Dodaj gracza"}</button>
+    <button type="button" class="secondary" id="cancelForm">Anuluj</button>
+   </div>
+   <p id="formError" class="muted"></p>
+  </form>`;
+
+ document.getElementById("cancelForm").onclick=showAdminDashboard;
+
+ document.getElementById("playerForm").onsubmit=async event=>{
+  event.preventDefault();
+
+  const name=document.getElementById("minecraftName").value.trim();
+  const skin=document.getElementById("skinName").value.trim();
+  const mainValue=document.getElementById("mainRank").value;
+  const subValue=document.getElementById("subRank").value;
+
+  const tiers=[];
+  document.querySelectorAll("[data-list]").forEach(select=>{
+   if(select.value){
+    tiers.push({
+     list_type:select.dataset.list,
+     mode:select.dataset.mode,
+     tier:select.value
+    });
+   }
+  });
+
+  const payload={
+   minecraft_name:name,
+   skin_name:skin||null,
+   main_rank:mainValue?Number(mainValue):null,
+   sub_rank:subValue?Number(subValue):null,
+   tiers
+  };
+
+  try{
+   await api("/api/manage-players",{
+    method:p?"PATCH":"POST",
+    body:JSON.stringify(p?{...payload,id:p.id}:payload)
+   });
+
+   await loadPlayers();
+   showAdminDashboard();
+  }catch(error){
+   document.getElementById("formError").textContent=error.message;
+  }
+ };
+}
+
+async function deletePlayer(id){
+ const p=players.find(player=>player.id===id);
+ if(!p||!confirm("Czy na pewno usunąć gracza "+p.name+"?"))return;
+
+ try{
+  await api("/api/manage-players",{
+   method:"DELETE",
+   body:JSON.stringify({id})
+  });
+  await loadPlayers();
+  showAdminDashboard();
+ }catch(error){
+  alert(error.message);
+ }
+}
+
+async function logout(){
+ try{
+  await api("/api/logout",{method:"POST"});
+ }catch{}
+ isLoggedIn=false;
+ showLogin();
+ await loadPlayers();
+}
+
+async function editHistory(entry){
+ const note=prompt("Notatka do testu:",entry.note||"");
+ if(note===null)return;
+
+ try{
+  await api("/api/history",{
+   method:"PATCH",
+   body:JSON.stringify({id:entry.id,note})
+  });
+  openProfile(activeProfileId);
+ }catch(error){
+  alert(error.message);
+ }
+}
+
+async function deleteHistory(id){
+ if(!confirm("Usunąć ten wpis historii?"))return;
+
+ try{
+  await api("/api/history",{
+   method:"DELETE",
+   body:JSON.stringify({id})
+  });
+  openProfile(activeProfileId);
+ }catch(error){
+  alert(error.message);
+ }
+}
+
+loadPlayers();
 </script>
 </body>
 </html>
