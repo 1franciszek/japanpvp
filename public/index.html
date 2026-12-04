@@ -1,0 +1,190 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JapanPvP</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0911;color:#f5efff;font-family:Arial,sans-serif}
+header{height:76px;background:#120e1b;border-bottom:1px solid #39264e;display:flex;align-items:center;justify-content:space-between;padding:0 7%;position:sticky;top:0;z-index:5}
+.logo{font-size:27px;font-weight:900;color:#c58aff}
+nav{display:flex;gap:12px}
+button{cursor:pointer;border:0;border-radius:8px;padding:12px 17px;background:#a45be8;color:white;font-weight:bold}
+button:hover{background:#bd80ff}
+.secondary{background:#21182d;border:1px solid #49315f}
+main{max-width:1100px;margin:40px auto;padding:0 18px}
+h1{font-size:38px;margin-bottom:8px}
+.purple{color:#c58aff}
+.muted{color:#9588a4}
+.tabs{display:flex;gap:10px;margin:30px 0}
+.tab{background:#191321;border:1px solid #39264e;padding:14px 22px}
+.tab.active{background:#713da0;border-color:#c58aff}
+.section-title{display:flex;justify-content:space-between;align-items:center;margin:25px 0}
+.player{background:#17121f;border:1px solid #352344;border-radius:13px;padding:18px;margin:13px 0;cursor:pointer;transition:.2s}
+.player:hover{border-color:#b779ed;transform:translateY(-2px)}
+.playerhead{display:flex;align-items:center;gap:15px}
+.skin{width:55px;height:55px;image-rendering:pixelated;background:#241a30;border-radius:9px}
+.rank{font-size:23px;font-weight:bold;color:#c58aff;min-width:42px}
+.name{font-size:19px;font-weight:bold}
+.tiers{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
+.tier{background:#281d35;border:1px solid #49315e;border-radius:8px;padding:10px 13px;min-width:95px}
+.tier small{display:block;color:#a997ba;font-size:11px;margin-bottom:5px}
+.tier strong{color:#dfbaff}
+.modal{display:none;position:fixed;inset:0;background:#000c;z-index:10;align-items:center;justify-content:center;padding:15px}
+.modalbox{background:#17121f;border:1px solid #7549a1;padding:25px;border-radius:15px;width:100%;max-width:540px;max-height:90vh;overflow:auto}
+.close{float:right;background:#40334f}
+input{width:100%;padding:12px;margin:8px 0 16px;background:#0d0a13;color:white;border:1px solid #49345e;border-radius:7px}
+label{color:#c8b6dc;font-size:13px}
+footer{text-align:center;padding:40px;color:#71647e}
+@media(max-width:600px){header{padding:0 15px}.logo{font-size:21px}nav{gap:5px}nav button{padding:9px;font-size:12px}h1{font-size:30px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">JapanPvP</div>
+ <nav>
+  <button class="secondary" onclick="showList('main')">Main</button>
+  <button class="secondary" onclick="showList('sub')">Sub-Kits</button>
+  <button onclick="openAdmin()">Admin</button>
+ </nav>
+</header>
+
+<main>
+ <h1><span class="purple">Japan</span>PvP Rankings</h1>
+ <p class="muted">Minecraft Competitive Tier List</p>
+
+ <div class="tabs">
+  <button class="tab active" id="mainTab" onclick="showList('main')">MAIN MODES</button>
+  <button class="tab" id="subTab" onclick="showList('sub')">SUB-KITS</button>
+ </div>
+
+ <div class="section-title">
+  <h2 id="listTitle">MAIN MODES</h2>
+  <span class="muted" id="playerCount">0 players</span>
+ </div>
+ <div id="players"></div>
+</main>
+
+<footer>JAPANPVP • PROVE YOUR SKILL • 2026</footer>
+
+<div class="modal" id="profile">
+ <div class="modalbox">
+  <button class="close" onclick="closeModal('profile')">X</button>
+  <h2 id="profileName"></h2>
+  <p class="muted" id="profileRank"></p>
+  <img id="profileSkin" class="skin" alt="Minecraft skin">
+  <h3>MAIN MODES</h3>
+  <div id="profileMain" class="tiers"></div>
+  <h3>SUB-KITS</h3>
+  <div id="profileSub" class="tiers"></div>
+ </div>
+</div>
+
+<div class="modal" id="admin">
+ <div class="modalbox">
+  <button class="close" onclick="closeModal('admin')">X</button>
+  <h2>JapanPvP Admin</h2>
+  <p class="muted">Panel administratora</p>
+  <p>Bezpieczne logowanie administratora zostanie podłączone po skonfigurowaniu API i bazy danych D1. Nie wpisuj tutaj jeszcze hasła.</p>
+ </div>
+</div>
+
+<script>
+const mainModes=["Sword","Axe","UHC","Mace","Neth OP","D Pot","SMP","Vanilla","Spear-Mace"];
+const subModes=["Cart","Legacy DSMP","DSMP","Money SMP","Creeper","Bow","Trident","D Vanilla","OG Vanilla","Speed"];
+
+let current="main";
+
+const players=[
+ {name:"PlayerOne",skin:"Steve",main:{"Sword":"HT1","Axe":"LT2","UHC":"HT2"},sub:{"Bow":"HT1","Cart":"LT2"}},
+ {name:"PlayerTwo",skin:"Alex",main:{"Sword":"LT1","Mace":"HT2"},sub:{"Trident":"HT1","Speed":"LT2"}}
+];
+
+function showList(type){
+ current=type;
+ document.getElementById("mainTab").classList.toggle("active",type==="main");
+ document.getElementById("subTab").classList.toggle("active",type==="sub");
+ document.getElementById("listTitle").textContent=type==="main"?"MAIN MODES":"SUB-KITS";
+ render();
+}
+
+function render(){
+ const box=document.getElementById("players");
+ box.innerHTML="";
+ document.getElementById("playerCount").textContent=players.length+" players";
+ players.forEach((p,i)=>{
+  const div=document.createElement("div");
+  div.className="player";
+  const head=document.createElement("div");
+  head.className="playerhead";
+  const rank=document.createElement("span");
+  rank.className="rank";
+  rank.textContent="#"+(i+1);
+  const skin=document.createElement("img");
+  skin.className="skin";
+  skin.src="https://mc-heads.net/avatar/"+encodeURIComponent(p.skin)+"/64";
+  skin.alt="Skin "+p.name;
+  const name=document.createElement("span");
+  name.className="name";
+  name.textContent=p.name;
+  head.append(rank,skin,name);
+  div.appendChild(head);
+  const tiers=document.createElement("div");
+  tiers.className="tiers";
+  const data=current==="main"?p.main:p.sub;
+  const modes=current==="main"?mainModes:subModes;
+  modes.forEach(m=>{
+   if(data[m]){
+    const t=document.createElement("div");
+    t.className="tier";
+    const small=document.createElement("small");
+    small.textContent=m;
+    const strong=document.createElement("strong");
+    strong.textContent=data[m];
+    t.append(small,strong);
+    tiers.appendChild(t);
+   }
+  });
+  div.appendChild(tiers);
+  div.onclick=()=>openProfile(i);
+  box.appendChild(div);
+ });
+}
+
+function openProfile(i){
+ const p=players[i];
+ document.getElementById("profileName").textContent=p.name;
+ document.getElementById("profileRank").textContent="MAIN #"+(i+1)+" • SUB #"+(i+1);
+ document.getElementById("profileSkin").src="https://mc-heads.net/avatar/"+encodeURIComponent(p.skin)+"/64";
+ fillTiers("profileMain",p.main,mainModes);
+ fillTiers("profileSub",p.sub,subModes);
+ document.getElementById("profile").style.display="flex";
+}
+
+function fillTiers(id,data,modes){
+ const box=document.getElementById(id);
+ box.innerHTML="";
+ modes.forEach(m=>{
+  if(data[m]){
+   const t=document.createElement("div");
+   t.className="tier";
+   t.textContent=m+" — "+data[m];
+   box.appendChild(t);
+  }
+ });
+}
+
+function openAdmin(){
+ document.getElementById("admin").style.display="flex";
+}
+
+function closeModal(id){
+ document.getElementById(id).style.display="none";
+}
+
+render();
+</script>
+</body>
+</html>
