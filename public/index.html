@@ -117,18 +117,31 @@ const subModes=["Cart","Legacy DSMP","DSMP","Money SMP","Creeper","Bow","Trident
 const tierOptions=["HT1","LT1","HT2","LT2","HT3","LT3","HT4","LT4","HT5","LT5"];
 
 // Ikony trybów z public/images/modes/. Brakujące pliki pozostają bez ikon.
-const modeIcons={
- Sword:"sword.png", Axe:"axe.png", UHC:"uhc.png", Mace:"mace.png",
- "Neth OP":"nethop.png", "D Pot":"dpot.png", SMP:"smp.png",
- Vanilla:"vanilla.png", "Spear-Mace":"spearmace.png", Cart:"cart.png",
- "Legacy DSMP":"legacydsmp.png", Creeper:"creeper.png", Bow:"bow.png",
- Trident:"trident.png", "D Vanilla":"dvanilla.png", Speed:"speed.png"
+
+const modeIcons = {
+  Sword: "sword.png",
+  Axe: "axe.png",
+  UHC: "uhacik.png",
+  Mace: "macE.png",
+  "Neth OP": "nethOP.png",
+  "D Pot": "dpot.png",
+  SMP: "smp.png",
+  Vanilla: "normalvanilla.png",
+  "Spear-Mace": "spearmace-transparent.png",
+  Cart: "cart.png",
+  "Legacy DSMP": "legacy-dsmp.png",
+  Creeper: "creeper.png",
+  Bow: "bow.png",
+  Trident: "Tridencik.png",
+  "D Vanilla": "diamondvanilla.png",
+  Speed: "speed.png"
 };
 
-function modeIconPath(mode){
- const file=modeIcons[mode];
- return file?"images/modes/"+file:null;
+function modeIconPath(mode) {
+  const file = modeIcons[mode];
+  return file ? "images/modes/" + file : null;
 }
+
 
 function createModeLabel(mode){
  const label=document.createElement("span");
